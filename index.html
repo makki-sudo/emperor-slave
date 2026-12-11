@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>皇帝と奴隷</title>
+<meta name="claude:search" content="皇帝・市民・奴隷の3種のカードで戦う、二人用のオンライン対戦カードゲーム。部屋を作ると番号が出て、相手がその番号を入れると対戦が始まる。カードを選んでセットし、両者がセットしたら結果を見る。黒と金の重厚な画面で、明朝体とローマ風の書体。CPUとの練習もできる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 重く、静かで、張りつめた賭場の空気。言葉は短く。
+   IDEA: 地下の賭博卓。金の縁取りの黒い卓に、三種のカードが伏せられる。
+   PICTURE: 扇に開いた皇帝・市民・奴隷のカードと、黒い羅紗の卓。
+   COLOUR and TYPE: 漆黒、くすんだ金、血の赤。Cinzel と Shippori Mincho B1、本文は Zen Kaku Gothic New。
+   LAYOUT: ロビーは中央に札と入口、対戦は上から相手、卓、自分の手札、操作。 */
+:root{color-scheme:dark;--bg:#080607;--panel:#110d0e;--line:#2e2320;--ink:#ece2d3;--dim:#8e8072;--gold:#c9a45c;--gold2:#f1d692;--bone:#d8cab2;--rust:#bf6a4f;--blood:#b3122b;--blood2:#ff2e4a}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;background:radial-gradient(ellipse at 50% -10%,#24100f 0%,#0c0708 55%,#050404 100%) fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.06;background:repeating-linear-gradient(0deg,#fff 0 1px,transparent 1px 3px);z-index:1}
+h1,h2,h3,.mincho{font-family:"Shippori Mincho B1","Yu Mincho","Hiragino Mincho ProN",serif;font-weight:800}
+.lat{font-family:Cinzel,"Shippori Mincho B1",serif}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+.scr{display:none;position:relative;z-index:2}.scr.on{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-E" viewBox="0 0 64 64"><g fill="currentColor"><path d="M10 45 L7 19 L21 31 L32 11 L43 31 L57 19 L54 45 Z"/><rect x="10" y="48" width="44" height="6" rx="1"/><circle cx="7" cy="16" r="3.5"/><circle cx="32" cy="8" r="3.5"/><circle cx="57" cy="16" r="3.5"/></g><g fill="#0d0a08"><circle cx="21" cy="40" r="2.6"/><circle cx="32" cy="40" r="2.6"/><circle cx="43" cy="40" r="2.6"/></g></symbol>
+  <symbol id="i-C" viewBox="0 0 64 64"><g fill="currentColor"><circle cx="32" cy="19" r="10"/><path d="M12 56 C12 39 21 32 32 32 C43 32 52 39 52 56 Z"/></g></symbol>
+  <symbol id="i-S" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="4.5"><ellipse cx="17" cy="17" rx="9" ry="5.5" transform="rotate(45 17 17)"/><ellipse cx="27" cy="27" rx="9" ry="5.5" transform="rotate(-45 27 27)"/><ellipse cx="37" cy="37" rx="9" ry="5.5" transform="rotate(45 37 37)"/><path d="M42 49 a9 9 0 1 1 9 9"/></g></symbol>
+</svg>
+
+<style>
+.card{container-type:inline-size;position:relative;width:100%;aspect-ratio:5/7;border-radius:9px;color:var(--c,var(--bone));background:radial-gradient(ellipse at 50% 30%,#2a2119,#0f0c0a 75%);border:1px solid #6b5631;box-shadow:inset 0 0 0 3px #0c0907,inset 0 0 0 4px rgba(201,164,92,.5),0 8px 18px rgba(0,0,0,.6);transition:transform .18s,box-shadow .18s,filter .3s}
+.card .k{position:absolute;top:7%;left:0;right:0;text-align:center;font:800 21cqw/1 "Shippori Mincho B1",serif;letter-spacing:.06em}
+.card svg{position:absolute;left:22%;top:31%;width:56%;height:42%;filter:drop-shadow(0 2px 0 rgba(0,0,0,.6))}
+.card .l{position:absolute;bottom:7%;left:0;right:0;text-align:center;font:800 9.5cqw/1 Cinzel,serif;letter-spacing:.14em;opacity:.85}
+.card.E{--c:#e6c173}.card.C{--c:#d8cab2}.card.S{--c:#c46d52}
+.card.E{box-shadow:inset 0 0 0 3px #0c0907,inset 0 0 0 4px rgba(230,193,115,.75),0 8px 18px rgba(0,0,0,.6),0 0 22px rgba(201,164,92,.18)}
+.back{container-type:inline-size;position:relative;width:100%;aspect-ratio:5/7;border-radius:9px;border:1px solid #6b5631;background:repeating-linear-gradient(45deg,rgba(201,164,92,.14) 0 1.5px,transparent 1.5px 9px),repeating-linear-gradient(-45deg,rgba(201,164,92,.14) 0 1.5px,transparent 1.5px 9px),linear-gradient(160deg,#3b0c15,#140409);box-shadow:inset 0 0 0 3px #12050a,inset 0 0 0 4px rgba(201,164,92,.55),0 8px 18px rgba(0,0,0,.6)}
+.back::after{content:"";position:absolute;left:50%;top:50%;width:26%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(45deg);border:1.5px solid var(--gold);background:#1a060b;box-shadow:0 0 0 4px #1a060b,0 0 0 5px rgba(201,164,92,.5)}
+.used{filter:brightness(.16) grayscale(1)}
+.slot{position:relative;width:100%;aspect-ratio:5/7;border-radius:9px;border:1.5px dashed #4a3a2a;display:grid;place-items:center;color:#5d4d3e;font-size:13px}
+</style>
+
+<style>
+.lobby{max-width:980px;margin:0 auto;padding:clamp(28px,6vw,64px) 18px 56px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,56px);align-items:center}
+@media(max-width:760px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hero h1{margin:0;font:900 clamp(38px,7vw,64px)/1 Cinzel,serif;letter-spacing:.05em;color:var(--gold2);text-shadow:0 2px 0 #3a2a10,0 0 30px rgba(201,164,92,.25)}
+.hero h1 small{display:block;margin-top:14px;font:800 clamp(22px,3.6vw,30px)/1.2 "Shippori Mincho B1",serif;color:var(--ink);letter-spacing:.3em}
+.hero p{color:#b9ab98;margin:18px 0 0;font-family:"Shippori Mincho B1",serif;font-weight:600;max-width:34em}
+.fan{position:relative;height:clamp(220px,40vw,300px);display:flex;justify-content:center;align-items:flex-end}
+.fan>div{position:absolute;bottom:8px;width:clamp(110px,22vw,150px);transform-origin:50% 120%}
+.fan>div:nth-child(1){transform:rotate(-16deg) translateX(-62%)}
+.fan>div:nth-child(2){transform:translateY(-14px);z-index:2}
+.fan>div:nth-child(3){transform:rotate(16deg) translateX(62%)}
+.fan::after{content:"";position:absolute;bottom:-6px;left:10%;right:10%;height:30px;background:radial-gradient(ellipse,rgba(201,164,92,.25),transparent 70%);filter:blur(6px)}
+.gates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:clamp(28px,5vw,48px)}
+@media(max-width:760px){.gates{grid-template-columns:minmax(0,1fr)}}
+.gate{background:linear-gradient(180deg,#16100f,#0c0909);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:inset 0 1px 0 rgba(241,214,146,.06),0 16px 40px rgba(0,0,0,.5)}
+.gate h2{margin:0 0 4px;font-size:21px}
+.gate p{margin:0 0 14px;color:var(--dim);font-size:14px}
+.fld{display:block;margin-bottom:12px;font-size:14px;color:var(--dim)}
+.fld input,.fld select{display:block;width:100%;margin-top:6px;min-height:48px;font-size:16px;padding:10px 14px;border-radius:10px;background:#0a0708;border:1px solid #3e2f22;color:var(--ink);box-shadow:inset 0 2px 6px rgba(0,0,0,.6)}
+.fld select{appearance:none;background:#0a0708 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23c9a45c' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center}
+#joinNum{font:800 26px/1 Cinzel,serif;letter-spacing:.35em;text-align:center}
+.btn{position:relative;display:block;width:100%;min-height:54px;padding:10px 16px;border-radius:12px;cursor:pointer;font:800 18px/1.2 "Shippori Mincho B1",serif;letter-spacing:.14em;color:#1a1206;border:1px solid #f4dc9e;background:linear-gradient(180deg,#f0d38a 0%,#c9a45c 48%,#8f6c2e 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,0,.25),0 5px 0 #4a3510,0 10px 22px rgba(0,0,0,.5);transition:transform .08s,box-shadow .08s,filter .2s}
+.btn:hover{filter:brightness(1.07)}
+.btn:active{transform:translateY(4px);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 4px rgba(0,0,0,.25),0 1px 0 #4a3510,0 4px 10px rgba(0,0,0,.4)}
+.btn:disabled{filter:grayscale(.8) brightness(.45);cursor:default}
+.btn.dark{color:var(--gold2);border-color:#5b4526;background:linear-gradient(180deg,#221a14,#0f0b09);box-shadow:inset 0 1px 0 rgba(241,214,146,.1),0 5px 0 #050303,0 10px 22px rgba(0,0,0,.5)}
+.btn.dark:active{box-shadow:inset 0 1px 0 rgba(241,214,146,.1),0 1px 0 #050303}
+.btn.red{color:#fff;border-color:#ff5a6e;background:linear-gradient(180deg,#d9203c,#7d0a1b);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 5px 0 #3d040c,0 10px 22px rgba(0,0,0,.5)}
+.msg{min-height:1.6em;margin-top:10px;color:var(--blood2);font-size:14px}
+.rules{margin-top:28px;background:#0d0a0a;border:1px solid var(--line);border-radius:14px;padding:4px 20px}
+.rules summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font:800 17px "Shippori Mincho B1",serif;color:var(--gold2)}
+.rules ul{margin:0 0 16px;padding-left:1.2em;color:#c6b8a4}
+.rules li{margin:6px 0}
+</style>
+<section class="scr on" id="lobby"><div class="lobby">
+  <div class="hero">
+    <div>
+      <h1>EMPEROR &amp; SLAVE<small>皇帝と奴隷</small></h1>
+      <p>皇帝は市民を従え、市民は奴隷を踏みつけ、奴隷だけが皇帝の喉に届く。伏せた一枚に、すべてを賭けろ。</p>
+    </div>
+    <div class="fan" id="fan"></div>
+  </div>
+  <div class="gates">
+    <div class="gate">
+      <h2>部屋を作る</h2>
+      <p>番号が出るので、相手に伝える。</p>
+      <label class="fld">あなたの名前<input id="nm" maxlength="12" placeholder="名無し" autocomplete="nickname"></label>
+      <label class="fld">回戦数<select id="rounds"><option value="1">1回戦（一発勝負・陣営はランダム）</option><option value="6" selected>6回戦（3回戦ごとに陣営交代）</option><option value="12">12回戦（3回戦ごとに陣営交代）</option></select></label>
+      <button class="btn" id="mk">部屋を作る</button>
+    </div>
+    <div class="gate">
+      <h2>部屋に入る</h2>
+      <p>相手から聞いた6桁の番号を入れる。</p>
+      <label class="fld">部屋番号<input id="joinNum" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="off"></label>
+      <button class="btn" id="jn">入室する</button>
+      <div class="msg" id="jmsg" role="alert"></div>
+    </div>
+    <div class="gate">
+      <h2>ひとりで練習</h2>
+      <p>CPUを相手に、ルールと流れを確かめる。CPUはでたらめに出す。</p>
+      <button class="btn dark" id="cpu">CPUと対戦</button>
+      <div class="msg" id="lmsg" role="alert"></div>
+    </div>
+  </div>
+  <details class="rules">
+    <summary>ルール</summary>
+    <ul>
+      <li>皇帝側の手札は、皇帝1枚と市民4枚。奴隷側の手札は、奴隷1枚と市民4枚。</li>
+      <li>皇帝は市民に勝つ。市民は奴隷に勝つ。奴隷は皇帝に勝つ。市民どうしは引き分けで、次の一手へ進む。</li>
+      <li>お互いにカードを選び「セット」する。セットしたら変えられない。両方がセットしたら「結果を見る」で勝負。</li>
+      <li>決着がついたらその回戦は終わり。3回戦ごとに皇帝側と奴隷側が入れ替わる。1回戦を選ぶと、陣営をくじで決める一発勝負になる。</li>
+      <li>相手の残りの札は、相手の手札の欄に表向きで出る。出された札は、勝負のあとで黒くなる。</li>
+      <li>皇帝側で勝てば1点、奴隷側で勝てば5点。でたらめに出すと奴隷側が勝つ確率は5分の1なので、これで釣り合う。</li>
+      <li>セットしたカードは暗号で封をして送るので、結果を見るまで相手には中身が分からない。</li>
+    </ul>
+  </details>
+</div></section>
+
+<style>
+.wait{max-width:560px;margin:0 auto;padding:clamp(40px,10vw,96px) 18px;text-align:center}
+.wait h2{margin:0;font-size:clamp(22px,4vw,28px);letter-spacing:.2em;color:var(--dim)}
+.digits{display:flex;justify-content:center;gap:clamp(6px,1.6vw,10px);margin:22px 0 10px}
+.digits span{width:clamp(44px,12vw,64px);aspect-ratio:3/4;display:grid;place-items:center;font:900 clamp(30px,8vw,44px)/1 Cinzel,serif;color:var(--gold2);background:linear-gradient(180deg,#1d1511,#0a0707);border:1px solid #6b5631;border-radius:10px;box-shadow:inset 0 0 0 3px #0b0807,inset 0 0 0 4px rgba(201,164,92,.35),0 10px 24px rgba(0,0,0,.6)}
+.wait p{color:#b9ab98}
+.pend{display:inline-flex;gap:10px;align-items:center;color:var(--gold2);font-family:"Shippori Mincho B1",serif;font-weight:800;margin:18px 0 26px}
+.pend i{width:9px;height:9px;border-radius:50%;background:var(--gold);animation:pl 1.2s infinite}
+@keyframes pl{50%{opacity:.2;transform:scale(.6)}}
+.wait .row{display:flex;gap:12px;flex-wrap:wrap}.wait .row .btn{flex:1 1 180px}
+</style>
+<section class="scr" id="wait"><div class="wait">
+  <h2>部屋番号</h2>
+  <div class="digits" id="digits"><span>·</span><span>·</span><span>·</span><span>·</span><span>·</span><span>·</span></div>
+  <p id="wtxt">部屋を用意しています…</p>
+  <div class="pend"><i></i>相手の入室を待っています</div>
+  <div class="row"><button class="btn dark" id="cp">番号をコピー</button><button class="btn dark" id="cancel">やめる</button></div>
+  <div class="msg" id="wmsg" role="alert"></div>
+</div></section>
+
+<style>
+.game{max-width:680px;margin:0 auto;padding:14px 14px 40px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 2px 12px;border-bottom:1px solid var(--line)}
+.bar .rd{font:800 18px "Shippori Mincho B1",serif}
+.bar .rd b{color:var(--gold2);font:900 22px Cinzel,serif}
+.score{display:flex;gap:8px;align-items:center;font:900 22px Cinzel,serif}
+.score span{font:600 13px "Zen Kaku Gothic New";color:var(--dim)}
+.score .v{color:var(--gold2)}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 8px;flex-wrap:wrap}
+.who .n{font:800 17px "Shippori Mincho B1",serif}
+.side{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;font:700 12.5px "Zen Kaku Gothic New";letter-spacing:.08em;vertical-align:2px}
+.side.E{color:#1a1206;background:linear-gradient(#f0d38a,#b58d43)}
+.side.S{color:#f3d6cc;background:linear-gradient(#7a3424,#3d150d);border:1px solid #a4553f}
+.st{font-size:14px;color:var(--dim)}
+.st.ok{color:var(--gold2)}
+.ophand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:320px}
+.rem{margin-top:8px;font-size:14px;color:var(--dim)}
+.rem b{font:800 15px "Shippori Mincho B1",serif}.rem b.E{color:#e6c173}.rem b.C{color:#d8cab2}.rem b.S{color:#c46d52}
+.table{position:relative;margin:14px 0;padding:18px 16px 16px;border-radius:26px;background:radial-gradient(ellipse at 50% 35%,#2d0f16,#130609 72%);border:1px solid #4a3522;box-shadow:inset 0 0 0 6px #0c0607,inset 0 0 0 7px rgba(201,164,92,.35),inset 0 0 70px rgba(0,0,0,.85),0 20px 50px rgba(0,0,0,.6)}
+.slots{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;max-width:340px;margin:0 auto}
+.slots .sl{text-align:center;font-size:13px;color:var(--dim)}
+.slots .sl>div{width:min(100%,104px);margin:0 auto 8px}
+.slots .vs{font:900 20px Cinzel,serif;color:#6e5a3a}
+.tmsg{text-align:center;margin-top:12px;font:600 15px "Shippori Mincho B1",serif;color:#cdbfa9;min-height:1.7em}
+.hand{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:4px;padding-top:14px}
+.hand button{padding:0;border:0;background:none;cursor:pointer;border-radius:9px}
+.hand button:disabled{cursor:default}
+.hand .sel .card{transform:translateY(-14px);box-shadow:inset 0 0 0 3px #0c0907,inset 0 0 0 4px var(--gold2),0 0 0 2px var(--gold2),0 0 26px rgba(241,214,146,.55),0 14px 24px rgba(0,0,0,.6)}
+.acts{margin-top:18px}
+.btn.go{animation:glow 1.4s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,0,.25),0 5px 0 #4a3510,0 0 34px rgba(241,214,146,.6)}}
+.hist{margin-top:16px;display:flex;flex-wrap:wrap;gap:6px;font-size:13px;color:var(--dim);min-height:28px}
+.hist span{padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:#0d0a0a}
+.lv{margin-top:22px;text-align:center}.lv button{background:none;border:0;color:var(--dim);text-decoration:underline;cursor:pointer;min-height:44px;font-size:14px}
+</style>
+<section class="scr" id="game"><div class="game">
+  <div class="bar">
+    <div class="rd">第<b id="rN">1</b>回戦 <span style="color:var(--dim);font-size:14px">/ <span id="rT">6</span></span></div>
+    <div class="score"><span id="sMeN">あなた</span><b class="v" id="sMe">0</b><span>—</span><b id="sOp">0</b><span id="sOpN">相手</span></div>
+  </div>
+  <div class="who"><div class="n"><span id="opN">相手</span><span class="side" id="opSide"></span></div><div class="st" id="opSt"></div></div>
+  <div class="ophand" id="opHand"></div>
+  <div class="rem" id="opRem"></div>
+  <div class="table">
+    <div class="slots">
+      <div class="sl"><div id="slOp"></div>相手</div>
+      <div class="vs">VS</div>
+      <div class="sl"><div id="slMe"></div>あなた</div>
+    </div>
+    <div class="tmsg" id="tmsg"></div>
+  </div>
+  <div class="who"><div class="n"><span id="meN">あなた</span><span class="side" id="meSide"></span></div><div class="st" id="meSt"></div></div>
+  <div class="hand" id="hand"></div>
+  <div class="acts"><button class="btn" id="setB" disabled>セット</button></div>
+  <div class="hist" id="hist"></div>
+  <div class="lv"><button id="leave">対戦をやめてロビーに戻る</button></div>
+</div></section>
+
+<style>
+.ov{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:18px;background:rgba(4,2,3,.9);overflow-y:auto}
+.ov.on{display:grid;animation:fi .3s ease-out}
+@keyframes fi{from{opacity:0}}
+.rv{width:min(420px,100%);text-align:center}
+.rv .nm{font-size:14px;color:var(--dim);margin:6px 0}
+.flip{width:min(42vw,150px);margin:0 auto;perspective:900px}
+.flip .in{position:relative;width:100%;aspect-ratio:5/7;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.flip .in>*{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.flip .in>.face{transform:rotateY(180deg)}
+.flip.open .in{transform:rotateY(180deg)}
+.flip.beat .in{animation:hb 1s ease-in-out infinite}
+@keyframes hb{0%,100%{transform:scale(1)}12%{transform:scale(1.04)}24%{transform:scale(1)}36%{transform:scale(1.03)}}
+.q{margin:16px 0;min-height:1.3em;font:800 clamp(28px,8vw,40px)/1.2 "Shippori Mincho B1",serif;letter-spacing:.12em}
+.q.wait{color:#bba98f;animation:fl 1.6s ease-in-out infinite}
+@keyframes fl{50%{opacity:.45}}
+#rvOv.win .q{color:var(--gold2);text-shadow:0 0 30px rgba(241,214,146,.7);animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+#rvOv.lose .q{color:var(--blood2);text-shadow:0 0 30px rgba(255,46,74,.6);animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(1.8);opacity:0}}
+.sub{min-height:1.6em;color:#c6b8a4;font-family:"Shippori Mincho B1",serif;font-weight:600}
+.pts{min-height:1.4em;font:900 26px Cinzel,serif;color:var(--gold2);margin:4px 0 14px}
+.rv .btn{opacity:0;pointer-events:none;transition:opacity .4s}
+.rv .btn.show{opacity:1;pointer-events:auto}
+#rvOv.win::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,rgba(241,214,146,.35),transparent 60%);animation:burst 1.2s ease-out forwards}
+@keyframes burst{from{opacity:1;transform:scale(.4)}to{opacity:0;transform:scale(1.6)}}
+#rvOv.lose::before{content:"";position:fixed;inset:0;pointer-events:none;background:var(--blood);animation:rf 1.1s ease-out forwards}
+@keyframes rf{0%{opacity:.75}12%{opacity:0}20%{opacity:.4}100%{opacity:0}}
+#rvOv.lose .rv{animation:shk .5s}
+@keyframes shk{20%{transform:translate(-9px,4px)}40%{transform:translate(8px,-5px)}60%{transform:translate(-6px,3px)}80%{transform:translate(4px,-2px)}}
+.crack{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+#rvOv.lose .crack{opacity:1}
+.crack path{fill:none;stroke:rgba(255,255,255,.55);stroke-width:1.4;stroke-dasharray:900;stroke-dashoffset:900}
+#rvOv.lose .crack path{animation:cr .45s ease-out forwards}
+@keyframes cr{to{stroke-dashoffset:0}}
+.end{width:min(460px,100%);text-align:center;background:linear-gradient(180deg,#171110,#0b0808);border:1px solid #5b4526;border-radius:20px;padding:clamp(24px,5vw,36px);box-shadow:inset 0 0 0 4px #0b0808,inset 0 0 0 5px rgba(201,164,92,.3),0 30px 80px rgba(0,0,0,.7)}
+.end h2{margin:0;font-size:clamp(40px,10vw,56px);letter-spacing:.2em}
+.end .fs{font:900 clamp(36px,9vw,48px)/1.2 Cinzel,serif;margin:12px 0 4px}
+.end .fs span{color:var(--dim);font-size:.6em;margin:0 10px}
+.end p{color:var(--dim);margin:0 0 20px}
+.end .btn+.btn{margin-top:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:#1a1311;border:1px solid #5b4526;color:var(--gold2);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<div class="ov" id="rvOv" role="dialog" aria-modal="true" aria-label="勝負の結果">
+  <svg class="crack" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0 L47 18 L55 30 L44 46 L52 60 L41 78 L48 100 M55 30 L70 36 L78 52 M44 46 L28 50 L20 66"/></svg>
+  <div class="rv" id="rv">
+    <div class="nm" id="rvOpN">相手</div>
+    <div class="flip" id="fOp"><div class="in"><div class="back"></div><div class="face" id="fOpF"></div></div></div>
+    <div class="q" id="rvQ"></div>
+    <div class="flip" id="fMe"><div class="in"><div class="back"></div><div class="face" id="fMeF"></div></div></div>
+    <div class="nm">あなた</div>
+    <div class="sub" id="rvSub"></div>
+    <div class="pts" id="rvPts"></div>
+    <button class="btn" id="rvNext">次へ</button>
+  </div>
+</div>
+<div class="ov" id="endOv" role="dialog" aria-modal="true" aria-labelledby="endT">
+  <div class="end">
+    <h2 id="endT">勝利</h2>
+    <div class="fs" id="endS"></div>
+    <p id="endP"></p>
+    <button class="btn" id="again">再戦する</button>
+    <button class="btn dark" id="toLobby">ロビーに戻る</button>
+  </div>
+</div>
+<div class="ov" id="dcOv" role="dialog" aria-modal="true" aria-labelledby="dcT">
+  <div class="end">
+    <h2 id="dcT" style="font-size:clamp(26px,6vw,34px);letter-spacing:.1em">接続が切れた</h2>
+    <p id="dcP" style="margin-top:14px">相手との接続が切れました。</p>
+    <button class="btn" id="dcB">ロビーに戻る</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script>
+{
+const PREFIX="emperor-slave-k7-";
+const NAME={E:"皇帝",C:"市民",S:"奴隷"},LAT={E:"EMPEROR",C:"CITIZEN",S:"SLAVE"},PTS={E:1,S:5};
+const $=id=>document.getElementById(id);
+const other=s=>s==="E"?"S":"E";
+const handOf=s=>[s,"C","C","C","C"];
+const beats=(a,b)=>a===b?0:((a==="E"&&b==="C")||(a==="C"&&b==="S")||(a==="S"&&b==="E"))?1:-1;
+const ri=n=>{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%n};
+const hex=n=>{const a=new Uint8Array(n);crypto.getRandomValues(a);return [...a].map(b=>b.toString(16).padStart(2,"0")).join("")};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function sha(s){
+  if(crypto.subtle){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+  let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)>>>0}return "f"+h.toString(16);
+}
+const cardHTML=(t,cls="")=>`<div class="card ${t} ${cls}"><div class="k">${NAME[t]}</div><svg aria-hidden="true"><use href="#i-${t}"/></svg><div class="l">${LAT[t]}</div></div>`;
+const backHTML=(cls="")=>`<div class="back ${cls}"></div>`;
+function show(id){document.querySelectorAll(".scr").forEach(s=>s.classList.toggle("on",s.id===id));window.scrollTo(0,0)}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),1800)}
+$("fan").innerHTML=["C","E","S"].map(t=>`<div>${cardHTML(t)}</div>`).join("");
+try{$("nm").value=localStorage.getItem("es.name")||""}catch(e){}
+const myName=()=>($("nm").value.trim()||"名無し").slice(0,12);
+
+/* ---------- 対戦の状態 ---------- */
+let gid=0,G=null,link=null,peer=null,conn=null,role=null,opName="相手",roundsSel=6,busy=false;
+function newGame(R,first){
+  G={id:++gid,R,first,r:1,t:1,me:0,op:0,hand:[],used:[],opUsed:0,hist:[],sel:null,mine:null,opC:{},opR:{},sent:{},phase:"pick",over:false};
+  ["rvOv","endOv","dcOv"].forEach(o=>$(o).classList.remove("on"));
+  show("game");startRound();
+}
+const mySide=(r=G.r)=>Math.floor((r-1)/3)%2?other(G.first):G.first;
+const key=()=>G.r+"-"+G.t;
+function startRound(){G.hand=handOf(mySide());G.used=[0,0,0,0,0];G.opUsed=0;G.hist=[];G.t=1;startTurn()}
+function startTurn(){G.sel=null;G.mine=null;G.phase="pick";link.turnStart(key(),other(mySide()));render()}
+
+function render(){
+  if(!G)return;
+  const k=key(),ms=mySide(),os=other(ms),opSet=!!G.opC[k];
+  $("rN").textContent=G.r;$("rT").textContent=G.R;
+  $("sMe").textContent=G.me;$("sOp").textContent=G.op;$("sMeN").textContent=myName();$("sOpN").textContent=opName;
+  $("opN").textContent=opName;$("meN").textContent=myName();
+  $("opSide").className="side "+os;$("opSide").textContent=NAME[os]+"側";
+  $("meSide").className="side "+ms;$("meSide").textContent=NAME[ms]+"側";
+  $("opSt").textContent=opSet?"セット済み":"迷っている…";$("opSt").className="st"+(opSet?" ok":"");
+  const oh=handOf(os),ou=[0,0,0,0,0];
+  G.hist.forEach(h=>{const c=h[1];let j=-1;for(let x=4;x>=0;x--)if(!ou[x]&&oh[x]===c){j=x;break}if(j>=0)ou[j]=1});
+  $("opHand").innerHTML=oh.map((t,i)=>cardHTML(t,ou[i]?"used":"")).join("");
+  const rem={};oh.forEach((t,i)=>{if(!ou[i])rem[t]=(rem[t]||0)+1});
+  $("opRem").innerHTML="相手の残り　"+Object.keys(rem).map(t=>`<b class="${t}">${NAME[t]}${rem[t]}</b>`).join("・")+(opSet?"（うち1枚がセット済み）":"");
+  $("slOp").innerHTML=opSet?backHTML():`<div class="slot">空席</div>`;
+  $("slMe").innerHTML=G.mine?backHTML():`<div class="slot">空席</div>`;
+  const hd=$("hand"),sig=G.id+":"+G.r;
+  if(hd.dataset.sig!==sig){hd.dataset.sig=sig;hd.innerHTML=G.hand.map((t,i)=>`<button data-i="${i}">${cardHTML(t)}</button>`).join("")}
+  [...hd.children].forEach((b,i)=>{const u=!!G.used[i];b.classList.toggle("sel",G.sel===i);b.disabled=u||G.phase!=="pick";b.setAttribute("aria-label",NAME[G.hand[i]]+(u?"（使用済み）":""));b.firstElementChild.classList.toggle("used",u)});
+  const b=$("setB");b.classList.remove("go");
+  if(G.phase==="pick"){b.textContent=G.sel==null?"カードを選んでください":`${NAME[G.hand[G.sel]]}をセットする`;b.disabled=G.sel==null}
+  else if(G.phase==="wait"){b.textContent="相手のセットを待っています";b.disabled=true}
+  else if(G.phase==="ready"){b.textContent="結果を見る";b.disabled=false;b.classList.add("go")}
+  else{b.textContent="…";b.disabled=true}
+  $("meSt").textContent=G.mine?`${NAME[G.mine.c]}をセット済み`:"";$("meSt").className="st ok";
+  $("tmsg").textContent=G.phase==="pick"?(G.t===1?`第${G.r}回戦、${G.t}手目。一度セットしたら変えられない。`:`${G.t}手目。残り${5-G.t+1}枚。`):G.phase==="wait"?"封はされた。相手の一手を待つ。":G.phase==="ready"?"両者、セット完了。":"";
+  $("hist").innerHTML=G.hist.map((h,i)=>`<span>${i+1}手目 ${NAME[h[0]]} 対 ${NAME[h[1]]}</span>`).join("");
+}
+$("hand").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||b.disabled||!G||G.phase!=="pick")return;const i=+b.dataset.i;G.sel=G.sel===i?null:i;render()});
+$("setB").addEventListener("click",async()=>{
+  if(!G||busy)return;
+  if(G.phase==="pick"&&G.sel!=null){
+    busy=true;const k=key(),i=G.sel,c=G.hand[i],s=hex(16);
+    const h=await sha(`${k}:${c}:${s}`);
+    G.mine={k,i,c,s};G.used[i]=1;G.sel=null;G.phase="wait";busy=false;
+    link.send({t:"commit",k,h});check();
+  }else if(G.phase==="ready")reveal();
+});
+function check(){
+  const k=key();
+  if(G.mine&&G.mine.k===k&&G.opC[k]){
+    if(!G.sent[k]){G.sent[k]=1;link.send({t:"reveal",k,c:G.mine.c,s:G.mine.s})}
+    if(G.phase==="wait")G.phase="ready";
+  }
+  render();
+}
+
+/* ---------- 結果を見る ---------- */
+async function waitOp(k){for(let n=0;n<300&&!G.opR[k];n++)await sleep(100);return G.opR[k]}
+async function reveal(){
+  const k=key(),mc=G.mine.c,ms=mySide();
+  G.phase="reveal";render();
+  const ov=$("rvOv"),fO=$("fOp"),fM=$("fMe"),q=$("rvQ"),nx=$("rvNext");
+  ov.className="ov on";$("rvOpN").textContent=opName;
+  fO.className="flip beat";fM.className="flip beat";$("fMeF").innerHTML=cardHTML(mc);$("fOpF").innerHTML="";
+  q.className="q wait";q.textContent="どっちだ…";$("rvSub").textContent="";$("rvPts").textContent="";nx.className="btn";
+  const oc=await waitOp(k);
+  if(!oc){q.className="q";q.textContent="応答なし";$("rvSub").textContent="相手のカードが届きませんでした。";nx.textContent="ロビーに戻る";nx.className="btn show";nx.onclick=()=>{ov.classList.remove("on");leave()};return}
+  $("fOpF").innerHTML=cardHTML(oc);
+  await sleep(1500);
+  fM.className="flip open";await sleep(900);
+  q.textContent="……";await sleep(700);
+  fO.className="flip open";await sleep(750);
+  const o=beats(mc,oc);
+  G.opUsed++;G.hist.push([mc,oc]);
+  let sub,pts="";
+  if(o===0){q.className="q";q.textContent="引き分け";sub="市民と市民。決着はつかない。"}
+  else{
+    const ws=o>0?ms:other(ms),p=PTS[ws];
+    if(o>0)G.me+=p;else G.op+=p;
+    ov.className="ov on "+(o>0?"win":"lose");
+    q.className="q";q.textContent=o>0?"勝ち":"負け";
+    sub=mc==="S"&&oc==="E"?"奴隷が、皇帝の喉を掻き切った。":oc==="S"&&mc==="E"?"皇帝は、奴隷の手に落ちた。":mc==="E"?"皇帝の前に、市民はひれ伏した。":oc==="E"?"市民では、皇帝に届かない。":mc==="C"?"奴隷の企みは、見抜かれた。":"企みは、見抜かれていた。";
+    pts=(o>0?"+":"相手に +")+p+"点";
+    try{navigator.vibrate&&navigator.vibrate(o>0?[40,30,80]:[200,60,200])}catch(e){}
+  }
+  $("rvSub").textContent=sub;$("rvPts").textContent=pts;render();
+  const last=o!==0&&G.r>=G.R;
+  nx.textContent=o===0?"次の一手へ":last?"最終結果へ":"次の回戦へ";
+  await sleep(400);nx.className="btn show";nx.focus();
+  nx.onclick=()=>{
+    ov.className="ov";
+    if(o===0){G.t++;startTurn()}
+    else if(!last){G.r++;startRound()}
+    else showEnd();
+  };
+}
+function showEnd(){
+  G.over=true;
+  const d=G.me-G.op;
+  $("endT").textContent=d>0?"勝利":d<0?"敗北":"引き分け";
+  $("endT").style.color=d>0?"var(--gold2)":d<0?"var(--blood2)":"var(--ink)";
+  $("endS").innerHTML=`${G.me}<span>対</span>${G.op}`;
+  $("endP").textContent=`${myName()} 対 ${opName}、全${G.R}回戦`;
+  $("again").textContent=role==="guest"?"相手の再戦を待っています":"再戦する";
+  $("again").disabled=role==="guest";
+  $("endOv").classList.add("on");
+}
+$("again").addEventListener("click",()=>{
+  if(role==="guest"||!G)return;
+  const f=other(G.first);
+  link.send({t:"start",R:G.R,first:other(f),name:myName()});newGame(G.R,f);
+});
+
+/* ---------- 受信 ---------- */
+async function onMsg(m){
+  if(!m||typeof m!=="object")return;
+  if(m.t==="hello"&&role==="host"){
+    opName=String(m.name||"相手").slice(0,12);
+    const f=ri(2)?"E":"S";
+    link.send({t:"start",R:roundsSel,first:other(f),name:myName()});newGame(roundsSel,f);
+  }else if(m.t==="start"&&role!=="host"){
+    opName=String(m.name||"相手").slice(0,12);newGame([1,6,12].includes(+m.R)?+m.R:6,m.first==="S"?"S":"E");
+  }else if(m.t==="commit"&&G&&typeof m.k==="string"){
+    G.opC[m.k]=String(m.h);check();
+  }else if(m.t==="reveal"&&G&&typeof m.k==="string"){
+    const h=G.opC[m.k],c=m.c;
+    if(!h||!["E","C","S"].includes(c))return;
+    const r=+m.k.split("-")[0],okSide=c==="C"||c===other(mySide(r));
+    if(!okSide||await sha(`${m.k}:${c}:${m.s}`)!==h){disc("不正な通信を検出したため、対戦を中断しました。");return}
+    G.opR[m.k]=c;
+  }else if(m.t==="full"){$("jmsg").textContent="その部屋はすでに対戦中です。";cleanup();show("lobby")}
+  else if(m.t==="bye"){disc("相手が対戦から抜けました。")}
+}
+
+/* ---------- 通信 ---------- */
+function cleanup(){
+  try{conn&&conn.close()}catch(e){}try{peer&&peer.destroy()}catch(e){}
+  conn=null;peer=null;link=null;G=null;busy=false;
+}
+function disc(t){if(role==="cpu"||!link)return;$("dcP").textContent=t;["rvOv","endOv"].forEach(o=>$(o).classList.remove("on"));$("dcOv").classList.add("on");cleanup()}
+function leave(){try{link&&link.send({t:"bye"})}catch(e){}cleanup();["rvOv","endOv","dcOv"].forEach(o=>$(o).classList.remove("on"));show("lobby")}
+function bindConn(c){
+  conn=c;
+  link={send:m=>{try{c.open&&c.send(m)}catch(e){}},turnStart(){}};
+  c.on("data",onMsg);
+  c.on("close",()=>{if(link)disc("相手との接続が切れました。")});
+  c.on("error",()=>{if(link)disc("通信エラーが起きました。")});
+}
+const hasPeer=()=>{if(typeof Peer==="undefined"){$("lmsg").textContent="通信部品を読み込めませんでした。電波の良い場所で読み込み直してください。";return false}return true};
+function saveName(){try{localStorage.setItem("es.name",$("nm").value.trim())}catch(e){}}
+function createRoom(tries=0){
+  const num=String(100000+ri(900000));
+  peer=new Peer(PREFIX+num,{debug:0});
+  peer.on("open",()=>{
+    $("digits").innerHTML=[...num].map(d=>`<span>${d}</span>`).join("");
+    $("wtxt").textContent="この番号を相手に伝えてください。";$("cp").dataset.n=num;
+  });
+  peer.on("connection",c=>{
+    if(conn){c.on("open",()=>{c.send({t:"full"});setTimeout(()=>c.close(),400)});return}
+    bindConn(c);
+  });
+  peer.on("error",e=>{
+    if(e.type==="unavailable-id"&&tries<5){try{peer.destroy()}catch(x){}createRoom(tries+1);return}
+    if(!G)$("wmsg").textContent="部屋を作れませんでした（"+e.type+"）。やり直してください。";
+  });
+}
+$("mk").addEventListener("click",()=>{
+  if(!hasPeer())return;
+  saveName();cleanup();role="host";roundsSel=+$("rounds").value;opName="相手";
+  $("digits").innerHTML="<span>·</span>".repeat(6);$("wtxt").textContent="部屋を用意しています…";$("wmsg").textContent="";
+  show("wait");createRoom();
+});
+$("cp").addEventListener("click",async()=>{const n=$("cp").dataset.n;if(!n)return;try{await navigator.clipboard.writeText(n);toast("番号をコピーしました")}catch(e){toast("コピーできませんでした")}});
+$("cancel").addEventListener("click",()=>{cleanup();show("lobby")});
+$("joinNum").addEventListener("input",e=>{e.target.value=e.target.value.replace(/\D/g,"").slice(0,6)});
+$("joinNum").addEventListener("keydown",e=>{if(e.key==="Enter")$("jn").click()});
+$("jn").addEventListener("click",()=>{
+  const num=$("joinNum").value;$("jmsg").textContent="";
+  if(!/^\d{6}$/.test(num)){$("jmsg").textContent="6桁の番号を入れてください。";return}
+  if(!hasPeer())return;
+  saveName();cleanup();role="guest";opName="相手";
+  const b=$("jn");b.disabled=true;b.textContent="接続しています…";
+  const done=()=>{b.disabled=false;b.textContent="入室する"};
+  peer=new Peer({debug:0});
+  const to=setTimeout(()=>{if(!G){$("jmsg").textContent="つながりませんでした。番号を確かめて、もう一度試してください。";cleanup();done()}},15000);
+  peer.on("open",()=>{
+    const c=peer.connect(PREFIX+num,{serialization:"json",reliable:true});
+    bindConn(c);
+    c.on("open",()=>{clearTimeout(to);done();c.send({t:"hello",name:myName()})});
+  });
+  peer.on("error",e=>{
+    clearTimeout(to);done();
+    if(G)return;
+    $("jmsg").textContent=e.type==="peer-unavailable"?"その番号の部屋が見つかりません。":"接続できませんでした（"+e.type+"）。";cleanup();
+  });
+});
+
+/* ---------- CPU ---------- */
+function cpuLink(){
+  let st={r:0,hand:[],used:[],mine:{},meC:{},sent:{}};
+  const emit=m=>setTimeout(()=>onMsg(m),0);
+  const tryRev=k=>{const x=st.mine[k];if(x&&st.meC[k]&&!st.sent[k]){st.sent[k]=1;emit({t:"reveal",k,c:x.c,s:x.s})}};
+  return{
+    turnStart(k,side){
+      const r=+k.split("-")[0];
+      if(r!==st.r){st.r=r;st.hand=handOf(side);st.used=[0,0,0,0,0]}
+      const free=[0,1,2,3,4].filter(i=>!st.used[i]),i=free[ri(free.length)];
+      st.used[i]=1;const c=st.hand[i],s=hex(16);
+      setTimeout(async()=>{const h=await sha(`${k}:${c}:${s}`);st.mine[k]={c,s};emit({t:"commit",k,h});tryRev(k)},700+ri(1800));
+    },
+    send(m){
+      if(m.t==="commit"){st.meC[m.k]=1;tryRev(m.k)}
+      if(m.t==="start")st={r:0,hand:[],used:[],mine:{},meC:{},sent:{}};
+    }
+  };
+}
+$("cpu").addEventListener("click",()=>{
+  saveName();cleanup();role="cpu";opName="CPU";link=cpuLink();
+  newGame(+$("rounds").value,ri(2)?"E":"S");
+});
+$("leave").addEventListener("click",leave);
+$("toLobby").addEventListener("click",leave);
+$("dcB").addEventListener("click",()=>{$("dcOv").classList.remove("on");cleanup();show("lobby")});
+addEventListener("pagehide",()=>{try{link&&link.send({t:"bye"})}catch(e){}});
+}
+</script>
+</body>
+</html>
